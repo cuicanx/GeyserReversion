@@ -4,6 +4,8 @@ import io.netty.bootstrap.ServerBootstrap;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.ChannelHandler;
+import io.netty.channel.ChannelPipeline;
 import io.netty.channel.EventLoopGroup;
 import io.netty.util.NettyRuntime;
 import io.netty.util.concurrent.DefaultThreadFactory;
@@ -19,17 +21,96 @@ import org.geysermc.geyser.network.bedrock.raknet.Bootstraps;
 import org.geysermc.geyser.network.RaknetServer;
 import org.geysermc.geyser.network.bedrock.raknet.RakConnectionRequestHandler;
 import org.geysermc.geyser.network.bedrock.raknet.RakPingHandler;
+import org.geysermc.geyser.network.bedrock.nethernet.NetherNetChannelInitialiser;
+import org.geysermc.geyser.network.bedrock.nethernet.signaling.provider.GameOutcomeReporter;
 import org.geysermc.mcprotocollib.network.helper.TransportHelper;
+import oxy.reversion.util.initializer.CustomNetherNetChannelInitialiser;
 import oxy.reversion.util.initializer.CustomServerInitializer;
 
 import java.lang.reflect.Field;
 import java.net.InetSocketAddress;
+import java.util.Map;
 
 import static org.cloudburstmc.netty.channel.raknet.RakConstants.DEFAULT_GLOBAL_PACKET_LIMIT;
 import static org.cloudburstmc.netty.channel.raknet.RakConstants.DEFAULT_PACKET_LIMIT;
 
 public class ServerUtil {
     private static final TransportHelper.TransportType TRANSPORT = TransportHelper.TRANSPORT_TYPE;
+
+    /**
+     * Geyser 2.12 nethernet transport path.
+     *
+     * NetherNetServer has already bound its ServerBootstrap channels by the time
+     * GeyserPostInitializeEvent fires, so restarting is not needed (and would break
+     * signaling). Instead, swap the childHandler held by each ServerBootstrapAcceptor
+     * for our NetherNet initializer. New WebRTC sessions then go through
+     * ReversionUpstreamHandler.
+     */
+    public static void patchNetherNet() throws Exception {
+        final GeyserImpl geyser = GeyserImpl.getInstance();
+        final Object netherNetServer = geyser.getNetherNetServer();
+        if (netherNetServer == null) {
+            throw new IllegalStateException("NetherNetServer is null - cannot patch");
+        }
+
+        final Class<?> serverClass = netherNetServer.getClass();
+        int patched = 0;
+
+        // NetherNetServer keeps the two bound server channels in these fields.
+        for (String fieldName : new String[] { "netherNetChannel", "inbuiltChannel" }) {
+            Field channelField = serverClass.getDeclaredField(fieldName);
+            channelField.setAccessible(true);
+            Channel channel = (Channel) channelField.get(netherNetServer);
+            if (channel == null) {
+                continue;
+            }
+            patched += replaceAcceptorChildHandler(channel.pipeline(), geyser);
+        }
+
+        // Keep the server's own initializer references in sync (used on shutdown).
+        for (String fieldName : new String[] { "providerInitialiser", "inbuiltInitialiser" }) {
+            Field initField = serverClass.getDeclaredField(fieldName);
+            initField.setAccessible(true);
+            Object current = initField.get(netherNetServer);
+            if (!(current instanceof NetherNetChannelInitialiser)) {
+                continue;
+            }
+            initField.set(netherNetServer, replacementInitializer(geyser, (NetherNetChannelInitialiser) current));
+        }
+
+        geyser.getLogger().info("[GeyserReversion] NetherNet patched, acceptors updated: " + patched);
+    }
+
+    private static int replaceAcceptorChildHandler(ChannelPipeline pipeline, GeyserImpl geyser) throws Exception {
+        int count = 0;
+        for (Map.Entry<String, ChannelHandler> entry : pipeline) {
+            ChannelHandler handler = entry.getValue();
+            // Netty's ServerBootstrap.ServerBootstrapAcceptor is a private static nested class.
+            if (!handler.getClass().getName().endsWith("ServerBootstrapAcceptor")) {
+                continue;
+            }
+            Field childField = handler.getClass().getDeclaredField("childHandler");
+            childField.setAccessible(true);
+            Object child = childField.get(handler);
+            if (!(child instanceof NetherNetChannelInitialiser)) {
+                continue;
+            }
+            childField.set(handler, replacementInitializer(geyser, (NetherNetChannelInitialiser) child));
+            count++;
+        }
+        return count;
+    }
+
+    private static NetherNetChannelInitialiser replacementInitializer(GeyserImpl geyser,
+                                                                     NetherNetChannelInitialiser current) throws Exception {
+        Field outcomesField = NetherNetChannelInitialiser.class.getDeclaredField("outcomes");
+        outcomesField.setAccessible(true);
+        Object outcomes = outcomesField.get(current);
+        if (outcomes instanceof GameOutcomeReporter) {
+            return new CustomNetherNetChannelInitialiser(geyser, (GameOutcomeReporter) outcomes);
+        }
+        return new CustomNetherNetChannelInitialiser(geyser);
+    }
 
     public static void restartWithInitializer() throws Exception {
         final GeyserImpl geyser = GeyserImpl.getInstance();

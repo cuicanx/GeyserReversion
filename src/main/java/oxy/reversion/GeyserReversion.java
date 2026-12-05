@@ -6,6 +6,7 @@ import org.cloudburstmc.protocol.bedrock.codec.BedrockCodec;
 import org.cloudburstmc.protocol.bedrock.codec.v575.Bedrock_v575;
 import org.cloudburstmc.protocol.bedrock.codec.v944.Bedrock_v944;
 import org.geysermc.event.subscribe.Subscribe;
+import org.geysermc.geyser.GeyserImpl;
 import org.geysermc.geyser.api.event.lifecycle.GeyserPostInitializeEvent;
 import org.geysermc.geyser.api.event.lifecycle.GeyserPreInitializeEvent;
 import org.geysermc.geyser.api.extension.Extension;
@@ -59,10 +60,17 @@ public class GeyserReversion implements Extension {
     public void onGeyserPostInitializeEvent(GeyserPostInitializeEvent event) {
         CONFIG = ConfigLoader.load(this, GeyserReversion.class, Config.class);
         try {
-            // Shutdown Geyser and restart it to use our custom packet handler.
-            ServerUtil.restartWithInitializer();
-        } catch (Exception e) {
-            throw new RuntimeException(e);
+            if (GeyserImpl.getInstance().getNetherNetServer() != null) {
+                // Geyser 2.12 nethernet transport: hot-swap bootstrap child handlers,
+                // no listener restart and no getGeyserServer() NPE.
+                ServerUtil.patchNetherNet();
+            } else {
+                // Legacy RakNet transport: restart the listener with our initializer.
+                ServerUtil.restartWithInitializer();
+            }
+        } catch (Throwable e) {
+            // An extension failure must never take Geyser down.
+            LOGGER.error("[GeyserReversion] Failed to install packet handler", e);
         }
     }
 }
