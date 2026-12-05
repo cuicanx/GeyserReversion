@@ -1,0 +1,27 @@
+name: Build Reversion 2.12
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ ouranos, fix/geyser-2.12 ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+      - name: Build with Gradle
+        run: ./gradlew shadowJar --no-daemon --stacktrace
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: geyserreversion-2.12
+          path: build/libs/geyserreversion.jar
+          if-no-files-found: error

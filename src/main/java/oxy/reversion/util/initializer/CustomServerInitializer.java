@@ -36,8 +36,8 @@ import org.cloudburstmc.protocol.bedrock.BedrockServerSession;
 import org.cloudburstmc.protocol.bedrock.netty.codec.packet.BedrockPacketCodec;
 import org.cloudburstmc.protocol.bedrock.netty.initializer.BedrockServerInitializer;
 import org.geysermc.geyser.GeyserImpl;
-import org.geysermc.geyser.network.GeyserBedrockPeer;
-import org.geysermc.geyser.network.InvalidPacketHandler;
+import org.geysermc.geyser.network.bedrock.GeyserBedrockPeer;
+import org.geysermc.geyser.network.bedrock.InvalidPacketHandler;
 import org.geysermc.geyser.session.GeyserSession;
 import oxy.reversion.handler.ReversionUpstreamHandler;
 
@@ -69,7 +69,9 @@ public class CustomServerInitializer extends BedrockServerInitializer {
 
             if (!bedrockServerSession.isSubClient()) {
                 Channel channel = bedrockServerSession.getPeer().getChannel();
-                channel.pipeline().addAfter(BedrockPacketCodec.NAME, InvalidPacketHandler.NAME, new InvalidPacketHandler(session));
+                InvalidPacketHandler invalidPacketHandler = new InvalidPacketHandler();
+                invalidPacketHandler.setSession(session);
+                channel.pipeline().addAfter(BedrockPacketCodec.NAME, InvalidPacketHandler.NAME, invalidPacketHandler);
             }
 
             bedrockServerSession.setPacketHandler(new ReversionUpstreamHandler(this.geyser, session));

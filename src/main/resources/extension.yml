@@ -1,6 +1,6 @@
 id: geyser-reversion
 name: GeyserReversion
 main: oxy.reversion.GeyserReversion
-api: 2.9.10
+api: 2.12.1
 version: 2.0
 authors: [oryxel]

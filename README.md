@@ -1,3 +1,7 @@
+# GeyserReversion (2.12 fork)
+
+Unofficial fork: patched for Geyser 2.12.1 network API (network.bedrock.* package migration, RaknetServer rename, InvalidPacketHandler signature change).
+
 # GeyserReversion
 
 ## ARCHIVED FOR NOW.

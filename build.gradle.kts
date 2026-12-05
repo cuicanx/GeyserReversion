@@ -15,7 +15,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("org.geysermc.geyser:core:2.10.0-SNAPSHOT") {
+    compileOnly("org.geysermc.geyser:core:2.12.1-SNAPSHOT") {
         exclude(group = "com.google.code.gson", module = "gson")
         exclude(group = "org.cloudburstmc.netty", module = "netty-transport-raknet")
     }

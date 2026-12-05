@@ -15,10 +15,10 @@ import org.cloudburstmc.netty.channel.raknet.config.RakServerCookieMode;
 import org.cloudburstmc.netty.handler.codec.raknet.server.RakServerOfflineHandler;
 import org.geysermc.geyser.GeyserImpl;
 import org.geysermc.geyser.configuration.GeyserConfig;
-import org.geysermc.geyser.network.netty.Bootstraps;
-import org.geysermc.geyser.network.netty.GeyserServer;
-import org.geysermc.geyser.network.netty.handler.RakConnectionRequestHandler;
-import org.geysermc.geyser.network.netty.handler.RakPingHandler;
+import org.geysermc.geyser.network.bedrock.raknet.Bootstraps;
+import org.geysermc.geyser.network.RaknetServer;
+import org.geysermc.geyser.network.bedrock.raknet.RakConnectionRequestHandler;
+import org.geysermc.geyser.network.bedrock.raknet.RakPingHandler;
 import org.geysermc.mcprotocollib.network.helper.TransportHelper;
 import oxy.reversion.util.initializer.CustomServerInitializer;
 
@@ -42,7 +42,7 @@ public class ServerUtil {
         }
 
         final EventLoopGroup group = TRANSPORT.eventLoopGroupFactory().apply(Bootstraps.isReusePortAvailable() ?  Integer.getInteger("Geyser.ListenCount", 1) : 1, new DefaultThreadFactory("GeyserServer", true));
-        final EventLoopGroup childGroup = TRANSPORT.eventLoopGroupFactory().apply(bedrockThreadCount, new DefaultThreadFactory("GeyserServerChild", true));
+        final EventLoopGroup childGroup = TRANSPORT.eventLoopGroupFactory().apply(bedrockThreadCount, new DefaultThreadFactory("RaknetServerChild", true));
 
 
         int rakPacketLimit = positivePropOrDefault("Geyser.RakPacketLimit", DEFAULT_PACKET_LIMIT);
@@ -72,7 +72,7 @@ public class ServerUtil {
 
         Bootstraps.setupBootstrap(bootstrap, TransportHelper.TRANSPORT_TYPE);
 
-        final Field field = GeyserServer.class.getDeclaredField("bootstrapFutures");
+        final Field field = RaknetServer.class.getDeclaredField("bootstrapFutures");
         field.setAccessible(true);
 
         final GeyserConfig config = geyser.config();
@@ -85,15 +85,15 @@ public class ServerUtil {
 
         Bootstraps.allOf(futures).join();
 
-        final Field groupField = GeyserServer.class.getDeclaredField("group");
+        final Field groupField = RaknetServer.class.getDeclaredField("group");
         groupField.setAccessible(true);
         groupField.set(geyser.getGeyserServer(), group);
 
-        final Field childGroupField = GeyserServer.class.getDeclaredField("childGroup");
+        final Field childGroupField = RaknetServer.class.getDeclaredField("childGroup");
         childGroupField.setAccessible(true);
         childGroupField.set(geyser.getGeyserServer(), childGroup);
 
-        final Field playerGroupField = GeyserServer.class.getDeclaredField("playerGroup");
+        final Field playerGroupField = RaknetServer.class.getDeclaredField("playerGroup");
         playerGroupField.setAccessible(true);
         playerGroupField.set(geyser.getGeyserServer(), serverInitializer.getEventLoopGroup());
     }
