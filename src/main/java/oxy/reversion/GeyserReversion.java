@@ -13,6 +13,7 @@ import org.geysermc.geyser.api.extension.Extension;
 import org.geysermc.geyser.api.extension.ExtensionLogger;
 import oxy.reversion.util.ClassLoaderPriorityUtil;
 import oxy.reversion.util.ServerUtil;
+import oxy.reversion.util.SignalingProtocolPatch;
 import oxy.reversion.config.Config;
 import oxy.reversion.config.ConfigLoader;
 import oxy.reversion.util.auth.PendingBedrockAuthentication;
@@ -64,6 +65,10 @@ public class GeyserReversion implements Extension {
                 // Geyser 2.12 nethernet transport: hot-swap bootstrap child handlers,
                 // no listener restart and no getGeyserServer() NPE.
                 ServerUtil.patchNetherNet();
+                // NetherNet also has a signaling handshake BEFORE LoginPacket that
+                // advertises only natively supported protocols. Echo the client's
+                // own protocol so old clients get past the gate and reach our handler.
+                SignalingProtocolPatch.patch(GeyserImpl.getInstance());
             } else {
                 // Legacy RakNet transport: restart the listener with our initializer.
                 ServerUtil.restartWithInitializer();
