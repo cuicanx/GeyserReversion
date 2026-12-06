@@ -12,6 +12,7 @@ import org.geysermc.geyser.api.event.lifecycle.GeyserPreInitializeEvent;
 import org.geysermc.geyser.api.extension.Extension;
 import org.geysermc.geyser.api.extension.ExtensionLogger;
 import oxy.reversion.util.ClassLoaderPriorityUtil;
+import oxy.reversion.util.LegacyProtocolRegistrar;
 import oxy.reversion.util.ServerUtil;
 import oxy.reversion.util.SignalingProtocolPatch;
 import oxy.reversion.config.Config;
@@ -61,6 +62,11 @@ public class GeyserReversion implements Extension {
     public void onGeyserPostInitializeEvent(GeyserPostInitializeEvent event) {
         CONFIG = ConfigLoader.load(this, GeyserReversion.class, Config.class);
         try {
+            // Register v944 first: both the signaling gate and the LoginPacket
+            // version check call GameProtocol.getBedrockCodec(), so the legacy
+            // protocol must be visible before any transport patch runs.
+            LegacyProtocolRegistrar.registerV944();
+
             if (GeyserImpl.getInstance().getNetherNetServer() != null) {
                 // Geyser 2.12 nethernet transport: hot-swap bootstrap child handlers,
                 // no listener restart and no getGeyserServer() NPE.

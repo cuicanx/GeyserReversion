@@ -1,6 +1,7 @@
 package oxy.reversion.util;
 
 import org.geysermc.geyser.GeyserImpl;
+import org.geysermc.geyser.network.bedrock.GameProtocol;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
@@ -112,6 +113,14 @@ public final class SignalingProtocolPatch {
                 }
                 int clientProtocol = (Integer) clientInfoProtocol.invoke(clientInfo);
                 if (clientProtocol <= 0) {
+                    return pong;
+                }
+
+                // Conservative: only echo for protocols Geyser does not know at all.
+                // Native/newer versions (26.40~26.66) must keep Geyser's own PongData
+                // untouched - rebuilding it can break their signaling handshake.
+                // Old RakNet clients never reach this HTTP path anyway.
+                if (GameProtocol.getBedrockCodec(clientProtocol) != null) {
                     return pong;
                 }
 
